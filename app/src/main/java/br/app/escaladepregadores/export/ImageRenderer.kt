@@ -43,24 +43,25 @@ internal fun StaticLayout.drawAt(canvas: Canvas, x: Float, y: Float) {
 }
 
 /**
- * Gera imagens PNG (1080 px de largura) da escala. Meses longos são divididos em várias
- * imagens, sem nunca separar os cultos de um mesmo dia (ex.: sábado manhã e tarde).
+ * Gera UMA imagem PNG (1080 px de largura) com toda a escala do período.
+ * Layout compacto em linhas: horário | programação | pregador.
  */
 class ImageRenderer(private val context: Context) {
 
     companion object {
         const val WIDTH = 1080
-        const val MAX_HEIGHT = 1920
-        private const val PAD = 56f
-        private const val TIME_COL = 190f
+        private const val PAD = 40f
+        private const val INNER = 22f
     }
 
     private val navy = Color.parseColor("#1F3A5F")
     private val gold = Color.parseColor("#E8A33D")
     private val paper = Color.parseColor("#F7F4EE")
     private val band = Color.parseColor("#E3E9F1")
+    private val rule = Color.parseColor("#E6E9EE")
     private val ink = Color.parseColor("#16202C")
     private val muted = Color.parseColor("#4A5868")
+    private val confColor = Color.parseColor("#8A5A12")
 
     private fun paint(size: Float, color: Int, style: Int = Typeface.NORMAL) =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -69,129 +70,130 @@ class ImageRenderer(private val context: Context) {
             typeface = Typeface.create(Typeface.SANS_SERIF, style)
         }
 
-    private val churchPaint = paint(58f, Color.WHITE, Typeface.BOLD)
-    private val periodPaint = paint(38f, Color.parseColor("#F3D9A8"))
-    private val dayPaint = paint(40f, navy, Typeface.BOLD)
-    private val timePaint = paint(42f, navy, Typeface.BOLD)
-    private val labelPaint = paint(33f, muted)
-    private val personPaint = paint(44f, ink, Typeface.BOLD)
-    private val themePaint = paint(31f, muted, Typeface.ITALIC)
-    private val footPaint = paint(28f, muted)
-    private val emptyPaint = paint(38f, muted, Typeface.ITALIC)
+    private val churchPaint = paint(50f, Color.WHITE, Typeface.BOLD)
+    private val periodPaint = paint(34f, Color.parseColor("#F3D9A8"))
+    private val dayPaint = paint(33f, navy, Typeface.BOLD)
+    private val timePaint = paint(34f, navy, Typeface.BOLD)
+    private val labelPaint = paint(28f, muted)
+    private val confPaint = paint(24f, confColor, Typeface.ITALIC)
+    private val personPaint = paint(35f, ink, Typeface.BOLD)
+    private val themePaint = paint(26f, muted, Typeface.ITALIC)
+    private val footPaint = paint(26f, muted)
+    private val emptyPaint = paint(36f, muted, Typeface.ITALIC)
 
-    private class LineBlock(val time: StaticLayout, val texts: List<StaticLayout>, val height: Float)
-    private class DayBlock(val title: StaticLayout, val lines: List<LineBlock>, val height: Float)
+    // Colunas dentro do cartão do dia
+    private val timeX = PAD + INNER
+    private val timeW = 115
+    private val labelX = timeX + timeW + 10f
+    private val labelW = 300
+    private val personX = labelX + labelW + 18f
+    private val personW = (WIDTH - PAD - INNER - personX).toInt()
 
-    private val textX = PAD + 24f + TIME_COL
-    private val textW = (WIDTH - textX - PAD - 24f).toInt()
+    private class LineBlock(
+        val time: StaticLayout,
+        val label: List<StaticLayout>,
+        val person: List<StaticLayout>,
+        val height: Float,
+    )
+
+    private class DayBlock(val title: StaticLayout, val lines: List<LineBlock>, val bandH: Float, val height: Float)
+
+    private fun stackH(list: List<StaticLayout>) = list.sumOf { it.height } + 4f * (list.size - 1).coerceAtLeast(0)
 
     private fun measureDay(day: ExportDay): DayBlock {
-        val title = layout(day.title, dayPaint, (WIDTH - 2 * PAD - 48).toInt())
+        val title = layout(day.title, dayPaint, (WIDTH - 2 * (PAD + INNER)).toInt())
         val lines = day.lines.map { l ->
-            val label = buildString {
-                append(l.label)
-                if (l.conference != null) append(" • ").append(l.conference)
+            val label = buildList {
+                add(layout(l.label, labelPaint, labelW))
+                if (l.conference != null) add(layout(l.conference, confPaint, labelW))
             }
-            val texts = buildList {
-                add(layout(label, labelPaint, textW))
-                add(layout(l.person, personPaint, textW))
-                if (l.theme.isNotBlank()) add(layout("Tema: " + l.theme, themePaint, textW))
+            val person = buildList {
+                add(layout(l.person, personPaint, personW))
+                if (l.theme.isNotBlank()) add(layout("Tema: " + l.theme, themePaint, personW))
             }
-            val time = layout(l.time, timePaint, TIME_COL.toInt())
-            val h = maxOf(time.height.toFloat(), texts.sumOf { it.height } + 6f * (texts.size - 1)) + 34f
-            LineBlock(time, texts, h)
+            val time = layout(l.time, timePaint, timeW)
+            val h = maxOf(time.height.toFloat(), stackH(label), stackH(person)) + 22f
+            LineBlock(time, label, person, h)
         }
-        val h = title.height + 36f + lines.sumOf { it.height.toDouble() }.toFloat() + 16f
-        return DayBlock(title, lines, h)
+        val bandH = title.height + 22f
+        val h = bandH + lines.sumOf { it.height.toDouble() }.toFloat() + 8f
+        return DayBlock(title, lines, bandH, h)
     }
 
-    fun render(schedule: ExportSchedule): List<Bitmap> {
+    /** Sempre devolve uma única imagem com o período inteiro. */
+    fun render(schedule: ExportSchedule): List<Bitmap> = listOf(renderSingle(schedule))
+
+    fun renderSingle(schedule: ExportSchedule): Bitmap {
         val logo = LogoLoader.load(context, schedule.logoFile, 256)
-        val logoSize = 150f
-        val headerTextX = if (logo != null) PAD + logoSize + 36f else PAD
+        val logoSize = 120f
+        val headerTextX = if (logo != null) PAD + logoSize + 28f else PAD
         val headerTextW = (WIDTH - headerTextX - PAD).toInt()
         val churchL = layout(schedule.churchName, churchPaint, headerTextW, 1.0f)
         val periodL = layout(schedule.periodTitle, periodPaint, headerTextW)
-        val headerTextH = churchL.height + 14f + periodL.height
-        val headerH = maxOf(headerTextH, if (logo != null) logoSize else 0f) + 2 * PAD + 10f
-        val footerH = 110f
-        val gap = 22f
-        val available = MAX_HEIGHT - headerH - footerH - PAD
+        val headerTextH = churchL.height + 8f + periodL.height
+        val headerH = maxOf(headerTextH, if (logo != null) logoSize else 0f) + 2 * 34f + 8f
+        val footerH = 78f
+        val gap = 14f
 
         val blocks = schedule.days.map { measureDay(it) }
-        val pages = mutableListOf<MutableList<DayBlock>>()
-        var used = 0f
+        val contentH = if (blocks.isEmpty()) 140f else blocks.sumOf { (it.height + gap).toDouble() }.toFloat()
+        val height = (headerH + 24f + contentH + footerH).toInt()
+
+        val bmp = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(paper)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // Cabeçalho
+        fill.color = navy
+        c.drawRect(0f, 0f, WIDTH.toFloat(), headerH, fill)
+        fill.color = gold
+        c.drawRect(0f, headerH - 8f, WIDTH.toFloat(), headerH, fill)
+        if (logo != null) {
+            val top = (headerH - 8f - logoSize) / 2f
+            val r = RectF(PAD, top, PAD + logoSize, top + logoSize)
+            fill.color = Color.WHITE
+            c.drawRoundRect(r, 20f, 20f, fill)
+            val inner = RectF(r.left + 8, r.top + 8, r.right - 8, r.bottom - 8)
+            c.drawBitmap(logo, null, fit(logo, inner), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        val ty = (headerH - 8f - headerTextH) / 2f
+        churchL.drawAt(c, headerTextX, ty)
+        periodL.drawAt(c, headerTextX, ty + churchL.height + 8f)
+
+        // Dias
+        var y = headerH + 24f
+        if (blocks.isEmpty()) {
+            layout("Nenhum culto neste período.", emptyPaint, (WIDTH - 2 * PAD).toInt()).drawAt(c, PAD, y + 30f)
+        }
         for (b in blocks) {
-            if (pages.isEmpty() || (used + b.height > available && pages.last().isNotEmpty())) {
-                pages += mutableListOf<DayBlock>()
-                used = 0f
-            }
-            pages.last() += b
-            used += b.height + gap
-        }
-        if (pages.isEmpty()) pages += mutableListOf<DayBlock>()
-
-        return pages.mapIndexed { index, page ->
-            val contentH = if (page.isEmpty()) 160f else page.sumOf { (it.height + gap).toDouble() }.toFloat()
-            val height = (headerH + PAD * 0.6f + contentH + footerH).toInt()
-            val bmp = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            c.drawColor(paper)
-
-            // Cabeçalho
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-            fill.color = navy
-            c.drawRect(0f, 0f, WIDTH.toFloat(), headerH, fill)
-            fill.color = gold
-            c.drawRect(0f, headerH - 10f, WIDTH.toFloat(), headerH, fill)
-            if (logo != null) {
-                val top = (headerH - 10f - logoSize) / 2f
-                val r = RectF(PAD, top, PAD + logoSize, top + logoSize)
-                fill.color = Color.WHITE
-                c.drawRoundRect(r, 24f, 24f, fill)
-                val inner = RectF(r.left + 10, r.top + 10, r.right - 10, r.bottom - 10)
-                c.drawBitmap(logo, null, fit(logo, inner), Paint(Paint.FILTER_BITMAP_FLAG))
-            }
-            val ty = (headerH - 10f - headerTextH) / 2f
-            churchL.drawAt(c, headerTextX, ty)
-            periodL.drawAt(c, headerTextX, ty + churchL.height + 14f)
-
-            // Dias
-            var y = headerH + PAD * 0.6f
-            if (page.isEmpty()) {
-                layout("Nenhum culto neste período.", emptyPaint, (WIDTH - 2 * PAD).toInt()).drawAt(c, PAD, y + 40f)
-            }
-            for (b in page) {
-                fill.color = Color.WHITE
-                c.drawRoundRect(RectF(PAD, y, WIDTH - PAD, y + b.height), 26f, 26f, fill)
-                fill.color = band
-                val bandH = b.title.height + 36f
-                c.drawRoundRect(RectF(PAD, y, WIDTH - PAD, y + bandH), 26f, 26f, fill)
-                c.drawRect(PAD, y + bandH - 26f, WIDTH - PAD, y + bandH, fill)
-                b.title.drawAt(c, PAD + 24f, y + 18f)
-                var ly = y + bandH + 16f
-                b.lines.forEachIndexed { i, line ->
-                    if (i > 0) {
-                        fill.color = band
-                        c.drawRect(PAD + 24f, ly - 2f, WIDTH - PAD - 24f, ly, fill)
-                    }
-                    line.time.drawAt(c, PAD + 24f, ly + 14f)
-                    var ty2 = ly + 14f
-                    for (t in line.texts) {
-                        t.drawAt(c, textX, ty2)
-                        ty2 += t.height + 6f
-                    }
-                    ly += line.height
+            fill.color = Color.WHITE
+            c.drawRoundRect(RectF(PAD, y, WIDTH - PAD, y + b.height), 20f, 20f, fill)
+            fill.color = band
+            c.drawRoundRect(RectF(PAD, y, WIDTH - PAD, y + b.bandH), 20f, 20f, fill)
+            c.drawRect(PAD, y + b.bandH - 20f, WIDTH - PAD, y + b.bandH, fill)
+            b.title.drawAt(c, PAD + INNER, y + 11f)
+            var ly = y + b.bandH
+            b.lines.forEachIndexed { i, line ->
+                if (i > 0) {
+                    fill.color = rule
+                    c.drawRect(PAD + INNER, ly, WIDTH - PAD - INNER, ly + 2f, fill)
                 }
-                y += b.height + gap
+                val top = ly + 11f
+                line.time.drawAt(c, timeX, top)
+                var yy = top + 4f
+                for (t in line.label) { t.drawAt(c, labelX, yy); yy += t.height + 4f }
+                yy = top
+                for (t in line.person) { t.drawAt(c, personX, yy); yy += t.height + 4f }
+                ly += line.height
             }
-
-            // Rodapé
-            val foot = "Atualizado em " + Br.timestamp(schedule.lastUpdated.takeIf { it > 0 } ?: System.currentTimeMillis()) +
-                if (pages.size > 1) "   •   Parte ${index + 1} de ${pages.size}" else ""
-            layout(foot, footPaint, (WIDTH - 2 * PAD).toInt()).drawAt(c, PAD, height - footerH + 36f)
-            bmp
+            y += b.height + gap
         }
+
+        // Rodapé
+        val foot = "Atualizado em " + Br.timestamp(schedule.lastUpdated.takeIf { it > 0 } ?: System.currentTimeMillis())
+        layout(foot, footPaint, (WIDTH - 2 * PAD).toInt()).drawAt(c, PAD, height - footerH + 22f)
+        return bmp
     }
 
     private fun fit(bmp: Bitmap, box: RectF): RectF {

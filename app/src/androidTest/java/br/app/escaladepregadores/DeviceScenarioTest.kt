@@ -119,7 +119,7 @@ class DeviceScenarioTest {
         assertEquals(1, schedule.days.count { it.date == fri })
 
         val images = ImageRenderer(ctx).render(schedule)
-        assertTrue(images.isNotEmpty())
+        assertEquals(1, images.size)
         images.forEachIndexed { i, b -> save(b, "foto_mes_${i + 1}.png") }
         val week = ExportBuilder.weeksOf(month).first { !sat.isBefore(it.start) && !sat.isAfter(it.end) }
         ImageRenderer(ctx).render(ExportBuilder.week(reopened.current, week)).forEachIndexed { i, b ->
@@ -128,7 +128,7 @@ class DeviceScenarioTest {
 
         val pdf = File(out, "agenda_mes.pdf")
         val pages = SchedulePdfRenderer(ctx).write(schedule, pdf)
-        assertTrue(pages >= 1)
+        assertEquals(1, pages)
         PdfPreview.render(pdf, 1240).forEachIndexed { i, b -> save(b, "pdf_pagina_${i + 1}.png") }
 
         // Mês longo forçado (muitas programações) para conferir a divisão das imagens
@@ -137,7 +137,11 @@ class DeviceScenarioTest {
             big = ScheduleLogic.updateService(big, s.copy(preacherId = pedro, theme = "Tema de exemplo com um texto um pouco mais longo para testar a quebra de linha"))
         }
         val bigImages = ImageRenderer(ctx).render(ExportBuilder.month(big, month))
+        assertEquals(1, bigImages.size)
         bigImages.forEachIndexed { i, b -> save(b, "foto_mes_longo_${i + 1}.png") }
+        val bigPdf = File(out, "agenda_mes_longo.pdf")
+        assertEquals(1, SchedulePdfRenderer(ctx).write(ExportBuilder.month(big, month), bigPdf))
+        PdfPreview.render(bigPdf, 1240).forEachIndexed { i, b -> save(b, "pdf_longo_pagina_${i + 1}.png") }
         // Os dois períodos do sábado ficam na mesma imagem: conferido pela divisão por dia.
 
         File(out, "resumo.txt").writeText(
