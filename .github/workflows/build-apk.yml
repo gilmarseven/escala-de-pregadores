@@ -35,7 +35,9 @@ jobs:
           fi
 
       - name: Testes do cenário (agenda, conferência, troca de pregador, reabertura)
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee -a build-log.txt
 
       - name: Compilar APK
         env:
@@ -43,7 +45,18 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease assembleDebug assembleDebugAndroidTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease assembleDebug assembleDebugAndroidTest 2>&1 | tee -a build-log.txt
+
+      - name: Guardar registro do erro de compilação
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find app/build -path '*test-results*' -name '*.xml' -exec cat {} + >> build-log.txt 2>/dev/null || true
+          gh release create "falha-${{ github.run_number }}" build-log.txt --repo "${{ github.repository }}" \
+            --prerelease --title "Registro de falha ${{ github.run_number }}" --notes "Registro da compilação que falhou."
 
       - name: Organizar arquivos
         run: |
@@ -110,3 +123,11 @@ jobs:
         with:
           name: verificacao
           path: verificacao/
+
+      - name: Anexar evidências à Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -r verificacao.zip verificacao || true
+          gh release upload "v1.0.${{ github.run_number }}" verificacao.zip --clobber --repo "${{ github.repository }}" || true
