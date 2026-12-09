@@ -37,7 +37,12 @@ jobs:
       - name: Testes do cenário (agenda, conferência, troca de pregador, reabertura)
         run: |
           set -o pipefail
-          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee -a build-log.txt
+          for i in 1 2 3; do
+            ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee -a build-log.txt && break
+            grep -q "Could not resolve\|Could not GET\|Too Many Requests" build-log.txt || exit 1
+            [ $i = 3 ] && exit 1
+            echo "Falha de download; tentando de novo em 60 s"; sleep 60
+          done
 
       - name: Compilar APK
         env:
@@ -47,7 +52,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease assembleDebug assembleDebugAndroidTest 2>&1 | tee -a build-log.txt
+          for i in 1 2 3; do
+            ./gradlew --no-daemon assembleRelease assembleDebug assembleDebugAndroidTest 2>&1 | tee -a build-log.txt && break
+            [ $i = 3 ] && exit 1
+            echo "Tentando de novo em 60 s"; sleep 60
+          done
 
       - name: Guardar registro do erro de compilação
         if: failure()
