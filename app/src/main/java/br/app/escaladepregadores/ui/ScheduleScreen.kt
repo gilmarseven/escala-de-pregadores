@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,10 +82,9 @@ fun ScheduleScreen(
     var manageConf by remember { mutableStateOf<Conference?>(null) }
 
     val listState = rememberLazyListState()
-    val headerItems = 1
     LaunchedEffect(month, next?.id) {
         val idx = days.indexOfFirst { (_, list) -> list.any { it.id == next?.id } }
-        if (idx > 0) listState.scrollToItem(headerItems + idx)
+        if (idx > 0) listState.scrollToItem(idx)
     }
 
     Scaffold(
@@ -102,13 +102,8 @@ fun ScheduleScreen(
             }
         },
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 32.dp),
-        ) {
-            item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     MonthBar(month, onMonthChange)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -154,7 +149,12 @@ fun ScheduleScreen(
                         }
                     }
                 }
-            }
+        HorizontalDivider()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
+        ) {
             if (days.isEmpty()) {
                 item {
                     Text(
@@ -174,6 +174,7 @@ fun ScheduleScreen(
                     onAddAfternoon = { afternoonFor = date },
                 )
             }
+        }
         }
     }
 

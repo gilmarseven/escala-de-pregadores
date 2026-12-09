@@ -35,13 +35,13 @@ import java.time.temporal.TemporalAdjusters
  * Cenário pedido: mês aberto, pregador no sábado de manhã, programação só naquele
  * sábado à tarde, conferência de sexta a domingo, troca do pregador da manhã,
  * geração da foto e do PDF, e reabertura do app com tudo salvo.
- * Os arquivos ficam em Android/data/<app>/files/verificacao para conferência visual.
+ * Os arquivos ficam na pasta interna files/verificacao para conferência visual.
  */
 @RunWith(AndroidJUnit4::class)
 class DeviceScenarioTest {
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    private val out = File(ctx.getExternalFilesDir(null), "verificacao").apply { deleteRecursively(); mkdirs() }
+    private val out = File(ctx.filesDir, "verificacao").apply { deleteRecursively(); mkdirs() }
 
     private fun save(bmp: Bitmap, name: String) {
         FileOutputStream(File(out, name)).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }

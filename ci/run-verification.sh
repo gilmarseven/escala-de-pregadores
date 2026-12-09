@@ -15,7 +15,7 @@ adb install -r apks/app-debug-androidTest.apk
 adb shell am instrument -w -e class br.app.escaladepregadores.DeviceScenarioTest \
   "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee verificacao/instrumentacao.txt
 
-adb pull "/sdcard/Android/data/$PKG/files/verificacao/." verificacao/ || true
+(adb exec-out run-as "$PKG" tar -cf - files/verificacao | tar -xf - -C verificacao --strip-components=2) || true
 
 # Fechar o aplicativo de verdade e abrir de novo: a escala precisa continuar lá.
 adb shell am force-stop "$PKG"
