@@ -63,7 +63,7 @@ fun ServiceEditorScreen(repo: ScheduleRepository, data: AppData, serviceId: Long
     val date = LocalDate.parse(s.date)
     val preacher = data.preacher(s.preacherId)
     val isAfternoon = s.type == ServiceType.SABADO_TARDE
-    val removable = s.type == ServiceType.SABADO_TARDE || s.type == ServiceType.SEXTA
+    val removable = s.type == ServiceType.SABADO_TARDE || s.type == ServiceType.SEXTA || s.type == ServiceType.ESPECIAL
     val defaultTime = (data.church ?: ChurchConfig()).timeFor(s.type)
 
     var pickPreacher by remember { mutableStateOf(false) }
@@ -90,7 +90,7 @@ fun ServiceEditorScreen(repo: ScheduleRepository, data: AppData, serviceId: Long
                 Text(Br.fullDay(date) + " de " + date.year, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(data.label(s), style = MaterialTheme.typography.bodyLarge)
                 data.conference(s.conferenceId)?.let {
-                    Text("Conferência: ${it.name}", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)
+                    Text("Programação especial: ${it.name}", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -212,7 +212,7 @@ fun ServiceEditorScreen(repo: ScheduleRepository, data: AppData, serviceId: Long
                 HorizontalDivider()
                 TextButton(onClick = { confirmRemove = true }) {
                     Text(
-                        if (isAfternoon) "Remover programação da tarde" else "Remover culto de sexta",
+                        if (isAfternoon) "Remover programação da tarde" else "Remover este culto",
                         color = MaterialTheme.colorScheme.error,
                     )
                 }

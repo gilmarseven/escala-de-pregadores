@@ -64,7 +64,7 @@ private val timeRows = listOf(
     ServiceType.SABADO_MANHA to "Sábado de manhã",
     ServiceType.SABADO_TARDE to "Sábado à tarde (programação)",
     ServiceType.DOMINGO to "Domingo",
-    ServiceType.SEXTA to "Sexta-feira (conferências)",
+    ServiceType.SEXTA to "Cultos extras (sexta e outros dias de programação especial)",
 )
 
 @Composable

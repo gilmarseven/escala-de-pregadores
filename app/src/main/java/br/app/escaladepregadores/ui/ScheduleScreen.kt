@@ -131,7 +131,7 @@ fun ScheduleScreen(
                     OutlinedButton(onClick = { navigate(Screen.AddConference) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Adicionar conferência")
+                        Text("Adicionar programação especial")
                     }
                     monthConfs.forEach { c ->
                         Spacer(Modifier.height(6.dp))
@@ -141,7 +141,7 @@ fun ScheduleScreen(
                             modifier = Modifier.fillMaxWidth().clickable { manageConf = c },
                         ) {
                             Text(
-                                "Conferência: ${c.name}  (tocar para editar)",
+                                "★ ${c.name}  (tocar para editar)",
                                 modifier = Modifier.padding(12.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
@@ -305,7 +305,7 @@ private fun ServiceCard(data: AppData, s: Service, highlight: Boolean, onClick: 
                     }
                     if (conf != null) {
                         Text(
-                            "Conferência: ${conf.name}",
+                            "★ ${conf.name}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.secondary,
                         )
@@ -372,8 +372,8 @@ private fun ManageConferenceDialog(
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Excluir conferência?",
-            text = "A sexta-feira acrescentada pela conferência sai da agenda. Os cultos de sábado e domingo continuam, apenas sem o vínculo.",
+            title = "Excluir programação especial?",
+            text = "Os cultos acrescentados por ela (ex.: sexta-feira) saem da agenda. Os cultos habituais continuam, apenas sem o nome da programação.",
             confirm = "Excluir",
             onDismiss = { confirmDelete = false },
             onConfirm = onDelete,
@@ -382,7 +382,7 @@ private fun ManageConferenceDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Conferência") },
+        title = { Text("Programação especial") },
         text = {
             Column {
                 OutlinedTextField(
@@ -391,7 +391,7 @@ private fun ManageConferenceDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { confirmDelete = true }) {
-                    Text("Excluir conferência", color = MaterialTheme.colorScheme.error)
+                    Text("Excluir programação especial", color = MaterialTheme.colorScheme.error)
                 }
             }
         },

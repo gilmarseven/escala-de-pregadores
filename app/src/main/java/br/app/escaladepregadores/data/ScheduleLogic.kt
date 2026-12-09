@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 
-/** Item que pode fazer parte de uma conferência (culto existente ou sexta-feira a criar). */
+/** Item que pode fazer parte de uma programação especial (culto existente ou dia em que um culto será acrescentado). */
 data class ConferenceCandidate(
     val date: LocalDate,
     val type: ServiceType,
@@ -137,7 +137,7 @@ object ScheduleLogic {
     /** Só programações opcionais (sábado à tarde e sexta de conferência) podem ser removidas. */
     fun removeService(data: AppData, id: Long): AppData {
         val s = data.service(id) ?: return data
-        if (s.type != ServiceType.SABADO_TARDE && s.type != ServiceType.SEXTA) return data
+        if (s.type !in setOf(ServiceType.SABADO_TARDE, ServiceType.SEXTA, ServiceType.ESPECIAL)) return data
         return data.copy(services = data.services.filterNot { it.id == id })
     }
 
@@ -150,11 +150,12 @@ object ScheduleLogic {
         var d = from
         while (!d.isAfter(to)) {
             val iso = d.toString()
-            if (d.dayOfWeek == DayOfWeek.FRIDAY && existing.none { it.date == iso && it.type == ServiceType.SEXTA }) {
+            if (existing.none { it.date == iso }) {
+                val t = extraTypeFor(d)
                 result += ConferenceCandidate(
-                    date = d, type = ServiceType.SEXTA, existingServiceId = null,
-                    time = church.timeFor(ServiceType.SEXTA),
-                    description = "Acrescentar culto de sexta-feira",
+                    date = d, type = t, existingServiceId = null,
+                    time = church.timeFor(t),
+                    description = "Acrescentar culto neste dia",
                     alreadyInConferenceName = null,
                 )
             }
@@ -174,27 +175,30 @@ object ScheduleLogic {
      * Cria a conferência. [newFridays] são sextas em que um culto será acrescentado;
      * [linkServiceIds] são cultos já existentes que passam a fazer parte dela.
      */
+    fun extraTypeFor(d: LocalDate): ServiceType =
+        if (d.dayOfWeek == DayOfWeek.FRIDAY) ServiceType.SEXTA else ServiceType.ESPECIAL
+
     fun addConference(
         data: AppData,
         name: String,
-        newFridays: List<LocalDate>,
+        newDays: List<LocalDate>,
         linkServiceIds: List<Long>,
     ): AppData {
         val church = data.church ?: ChurchConfig()
         var nextId = data.nextId
         val confId = nextId++
-        val conf = Conference(confId, name.trim().ifBlank { "Conferência" })
+        val conf = Conference(confId, name.trim().ifBlank { "Programação especial" })
         val toLink = linkServiceIds.toHashSet()
         val services = data.services.map { if (it.id in toLink) it.copy(conferenceId = confId) else it }.toMutableList()
-        for (f in newFridays.distinct()) {
-            require(f.dayOfWeek == DayOfWeek.FRIDAY) { "Somente sextas-feiras podem ser acrescentadas" }
-            val idx = services.indexOfFirst { it.date == f.toString() && it.type == ServiceType.SEXTA }
+        for (f in newDays.distinct()) {
+            val type = extraTypeFor(f)
+            val idx = services.indexOfFirst { it.date == f.toString() && it.type == type }
             if (idx >= 0) {
                 services[idx] = services[idx].copy(conferenceId = confId)
             } else {
                 services += Service(
-                    id = nextId++, date = f.toString(), type = ServiceType.SEXTA,
-                    time = church.timeFor(ServiceType.SEXTA), conferenceId = confId,
+                    id = nextId++, date = f.toString(), type = type,
+                    time = church.timeFor(type), conferenceId = confId,
                 )
             }
         }
@@ -208,10 +212,10 @@ object ScheduleLogic {
     fun renameConference(data: AppData, id: Long, name: String): AppData =
         data.copy(conferences = data.conferences.map { if (it.id == id) it.copy(name = name.trim()) else it })
 
-    /** Remove a conferência: as sextas criadas por ela saem da agenda; os demais cultos ficam. */
+    /** Remove a programação especial: os cultos acrescentados por ela saem da agenda; os demais ficam. */
     fun deleteConference(data: AppData, id: Long): AppData {
         val services = data.services
-            .filterNot { it.conferenceId == id && it.type == ServiceType.SEXTA }
+            .filterNot { it.conferenceId == id && (it.type == ServiceType.SEXTA || it.type == ServiceType.ESPECIAL) }
             .map { if (it.conferenceId == id) it.copy(conferenceId = null) else it }
         return data.copy(services = services, conferences = data.conferences.filterNot { it.id == id })
     }

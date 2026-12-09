@@ -9,15 +9,19 @@ enum class ServiceType {
     SEXTA,
     SABADO_MANHA,
     SABADO_TARDE,
-    DOMINGO;
+    DOMINGO,
+
+    /** Culto acrescentado por uma programação especial em outro dia (ex.: Semana de oração). */
+    ESPECIAL;
 
     val defaultLabel: String
         get() = when (this) {
             QUARTA -> "Culto de quarta-feira"
-            SEXTA -> "Culto de sexta-feira (conferência)"
+            SEXTA -> "Culto de sexta-feira (programação especial)"
             SABADO_MANHA -> "Culto de sábado de manhã"
             SABADO_TARDE -> "Programação de sábado à tarde"
             DOMINGO -> "Culto de domingo"
+            ESPECIAL -> "Culto (programação especial)"
         }
 }
 
@@ -43,7 +47,11 @@ data class ChurchConfig(
     val logoFile: String? = null,
     val times: Map<ServiceType, String> = DEFAULT_TIMES,
 ) {
-    fun timeFor(type: ServiceType): String = times[type] ?: DEFAULT_TIMES.getValue(type)
+    fun timeFor(type: ServiceType): String {
+        // Cultos extras usam o mesmo horário das sextas de programação especial.
+        val t = if (type == ServiceType.ESPECIAL) ServiceType.SEXTA else type
+        return times[t] ?: DEFAULT_TIMES.getValue(t)
+    }
 }
 
 @Serializable

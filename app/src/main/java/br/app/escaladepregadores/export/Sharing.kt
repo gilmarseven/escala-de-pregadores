@@ -160,7 +160,7 @@ object WhatsApp {
         val church = data.church?.name?.ifBlank { null } ?: "nossa igreja"
         val d = LocalDate.parse(s.date)
         val what = data.label(s).lowercase()
-        val conf = data.conference(s.conferenceId)?.name?.let { " (conferência \"$it\")" } ?: ""
+        val conf = data.conference(s.conferenceId)?.name?.let { " ($it)" } ?: ""
         val theme = if (s.theme.isNotBlank()) "\nTema sugerido: ${s.theme.trim()}" else ""
         return "Olá, $preacherName! A paz do Senhor.\n" +
             "Gostaríamos de convidar você para pregar na $church, no $what$conf de " +

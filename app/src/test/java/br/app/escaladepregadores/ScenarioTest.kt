@@ -143,6 +143,44 @@ class ScenarioTest {
     }
 
     @Test
+    fun specialProgramsLikeWeekOfPrayerAndYouthSabbath() {
+        val dir = Files.createTempDirectory("escala").toFile()
+        val repo = newRepo(dir)
+        repo.update { ScheduleLogic.setChurch(it, ChurchConfig(name = "X"), LocalDate.of(2026, 12, 1)) }
+        repo.updateSilently { ScheduleLogic.ensureMonth(it, dec) }
+        val before = repo.current.services.size
+
+        // Semana de oração: sábado 19 a sábado 26/12 (8 dias)
+        val from = LocalDate.of(2026, 12, 19)
+        val to = LocalDate.of(2026, 12, 26)
+        val cands = ScheduleLogic.conferenceCandidates(repo.current, from, to)
+        val newDays = cands.filter { it.existingServiceId == null }.map { it.date }
+        assertEquals(listOf(21, 22, 24, 25), newDays.map { it.dayOfMonth }) // seg, ter, qui, sex
+        repo.update { ScheduleLogic.addConference(it, "Semana de oração", newDays, cands.mapNotNull { c -> c.existingServiceId }) }
+        assertEquals(before + 4, repo.current.services.size)
+        assertEquals(3, repo.current.services.count { it.type == ServiceType.ESPECIAL })
+        assertEquals(1, repo.current.services.count { it.type == ServiceType.SEXTA })
+
+        val export = ExportBuilder.month(repo.current, dec)
+        val week = export.days.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }
+        assertEquals(8, week.size) // todos os dias da semana aparecem, cada um uma vez
+        assertTrue(week.flatMap { it.lines }.all { it.conference == "Semana de oração" })
+        assertEquals("Segunda-feira", week.first { it.date.dayOfMonth == 21 }.weekday)
+
+        // Sábado jovem (um dia só) em outra data
+        val sat = LocalDate.of(2026, 12, 5)
+        val c2 = ScheduleLogic.conferenceCandidates(repo.current, sat, sat)
+        repo.update { ScheduleLogic.addConference(it, "Sábado jovem", emptyList(), c2.mapNotNull { c -> c.existingServiceId }) }
+        assertEquals("Sábado jovem", ExportBuilder.month(repo.current, dec).days.first { it.date == sat }.lines.single().conference)
+
+        // Excluir a semana remove só os cultos extras
+        val id = repo.current.conferences.first { it.name == "Semana de oração" }.id
+        repo.update { ScheduleLogic.deleteConference(it, id) }
+        assertEquals(before, repo.current.services.size)
+        assertTrue(repo.current.services.none { it.type == ServiceType.ESPECIAL })
+    }
+
+    @Test
     fun defaultTimeChangeKeepsCustomTimes() {
         val dir = Files.createTempDirectory("escala").toFile()
         val repo = newRepo(dir)
